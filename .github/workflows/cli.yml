@@ -1,0 +1,61 @@
+name: CLI
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the format
+        run: cargo fmt --check
+
+      - name: Lint
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test
+
+  release:
+    name: Release (${{ matrix.target }})
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: verify
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            binary: logelerfinka
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            binary: logelerfinka
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            binary: logelerfinka.exe
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp target/${{ matrix.target }}/release/${{ matrix.binary }} logelerfinka-${{ matrix.target }}${{ matrix.binary == 'logelerfinka.exe' && '.exe' || '' }}
+          gh release view ${{ github.ref_name }} >/dev/null 2>&1 || gh release create ${{ github.ref_name }} --title ${{ github.ref_name }} --notes "" || true
+          gh release upload ${{ github.ref_name }} logelerfinka-${{ matrix.target }}* --clobber
