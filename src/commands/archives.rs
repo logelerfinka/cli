@@ -52,7 +52,7 @@ pub enum Command {
     Delete {
         /// Year of the archive
         year: u16,
-        /// Ne demande pas de confirmation
+        /// Skip the confirmation
         #[arg(short, long)]
         yes: bool,
     },
@@ -189,8 +189,12 @@ pub fn run(api: &Api, command: Command) -> Result<(), String> {
                 return Err(format!("{failures} of {total} photos failed."));
             }
         }
-        Command::Remove { year, numbers, yes } => {
+        Command::Remove { year, mut numbers, yes } => {
             let items: Vec<Item> = items(api, year)?;
+
+            numbers.sort_unstable();
+            numbers.dedup();
+
             let mut selected: Vec<&Item> = Vec::new();
 
             for number in numbers {
