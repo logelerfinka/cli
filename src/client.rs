@@ -79,9 +79,7 @@ impl Api {
             request = request.header("Content-Type", "application/json").body(body);
         }
 
-        let response: Response = request
-            .send()
-            .map_err(|err| format!("Impossible de joindre le serveur ({}) : {err}", self.base))?;
+        let response: Response = request.send().map_err(|err| format!("Cannot reach {}: {err}", self.base))?;
         let status: StatusCode = response.status();
         let text: String = response.text().unwrap_or_default();
         let json: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
@@ -90,14 +88,11 @@ impl Api {
             return Ok(json.get("data").cloned().unwrap_or(Value::Null));
         }
         if status == StatusCode::UNAUTHORIZED {
-            return Err(
-                "Le serveur refuse la signature : vérifie que ADMINISTRATOR_PUBLIC_KEY correspond à `logelerfinka key` et que l'horloge du PC est à l'heure."
-                    .to_string(),
-            );
+            return Err("Signature rejected.".to_string());
         }
 
         let message: &str = json.get("message").and_then(Value::as_str).unwrap_or(&text);
-        Err(format!("Erreur {} : {message}", status.as_u16()))
+        Err(format!("Error {}: {message}", status.as_u16()))
     }
 
     /// Sends a request to a path of the API and decodes the `data` of the response.
@@ -112,7 +107,7 @@ impl Api {
     pub fn fetch<T: DeserializeOwned>(&self, method: Method, path: &str, body: Option<Value>) -> Result<T, String> {
         let data: Value = self.request(method, path, body)?;
 
-        serde_json::from_value(data).map_err(|err| format!("Réponse inattendue du serveur : {err}"))
+        serde_json::from_value(data).map_err(|err| format!("Unexpected response: {err}"))
     }
 
     /// Uploads a file to a presigned object storage URL.
@@ -134,7 +129,7 @@ impl Api {
             .map_err(|err| err.to_string())?;
 
         if !response.status().is_success() {
-            return Err(format!("Erreur {} du stockage", response.status().as_u16()));
+            return Err(format!("Storage error {}", response.status().as_u16()));
         }
         Ok(())
     }

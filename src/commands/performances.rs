@@ -10,36 +10,36 @@ use crate::commands::confirm;
 /// The `performances` commands.
 #[derive(Subcommand)]
 pub enum Command {
-    /// Liste les représentations
+    /// List the performances
     List,
-    /// Ajoute une représentation un vendredi, samedi ou dimanche
+    /// Add a performance on a Friday, Saturday or Sunday
     Add {
-        /// Date de la représentation (AAAA-MM-JJ)
+        /// Date of the performance (YYYY-MM-DD)
         date: NaiveDate,
     },
-    /// Change l'état d'une représentation
+    /// Change the state of a performance
     #[command(group(ArgGroup::new("booking").args(["booked", "free"])), group(ArgGroup::new("visibility").args(["active", "inactive"])), group(ArgGroup::new("change").args(["booked", "free", "active", "inactive"]).required(true).multiple(true)))]
     Set {
-        /// Date de la représentation (AAAA-MM-JJ)
+        /// Date of the performance (YYYY-MM-DD)
         date: NaiveDate,
-        /// Marque la représentation comme complète
+        /// Mark the performance as booked
         #[arg(long)]
         booked: bool,
-        /// Marque la représentation comme ayant des places libres
+        /// Mark the performance as not booked
         #[arg(long)]
         free: bool,
-        /// Affiche la représentation sur le site
+        /// Show the performance on the website
         #[arg(long)]
         active: bool,
-        /// Masque la représentation du site
+        /// Hide the performance from the website
         #[arg(long)]
         inactive: bool,
     },
-    /// Supprime une représentation
+    /// Delete a performance
     Delete {
-        /// Date de la représentation (AAAA-MM-JJ)
+        /// Date of the performance (YYYY-MM-DD)
         date: NaiveDate,
-        /// Ne demande pas de confirmation
+        /// Skip the confirmation
         #[arg(short, long)]
         yes: bool,
     },
@@ -58,25 +58,6 @@ struct Performance {
 #[derive(Deserialize)]
 struct Performances {
     performances: Vec<Performance>,
-}
-
-/// Returns the French name of the weekday of a date.
-///
-/// # Arguments
-/// * `date` - The date
-///
-/// # Returns
-/// The name of the weekday.
-fn weekday(date: NaiveDate) -> &'static str {
-    match date.weekday() {
-        Weekday::Mon => "lundi",
-        Weekday::Tue => "mardi",
-        Weekday::Wed => "mercredi",
-        Weekday::Thu => "jeudi",
-        Weekday::Fri => "vendredi",
-        Weekday::Sat => "samedi",
-        Weekday::Sun => "dimanche",
-    }
 }
 
 /// Returns all performances.
@@ -105,7 +86,7 @@ fn find(api: &Api, date: NaiveDate) -> Result<Performance, String> {
     performances(api)?
         .into_iter()
         .find(|performance| performance.date.date_naive() == date)
-        .ok_or(format!("Pas de représentation le {date}."))
+        .ok_or(format!("No performance on {date}."))
 }
 
 /// Runs a `performances` command.
@@ -121,26 +102,19 @@ pub fn run(api: &Api, command: Command) -> Result<(), String> {
         Command::List => {
             let list: Vec<Performance> = performances(api)?;
 
-            if list.is_empty() {
-                println!("Aucune représentation.");
-            }
             for performance in list {
                 let date: NaiveDate = performance.date.date_naive();
-                let booking: &str = if performance.booked { "complet" } else { "places libres" };
-                let visibility: &str = if performance.active { "" } else { ", masquée" };
+                let booking: &str = if performance.booked { "booked" } else { "free" };
+                let visibility: &str = if performance.active { "" } else { ", hidden" };
 
-                println!("{date}  {:<9}{booking}{visibility}", weekday(date));
+                println!("{date}  {}  {booking}{visibility}", date.weekday());
             }
         }
         Command::Add { date } => {
             if !matches!(date.weekday(), Weekday::Fri | Weekday::Sat | Weekday::Sun) {
-                return Err(format!(
-                    "Le {date} est un {} : une représentation doit être un vendredi, samedi ou dimanche.",
-                    weekday(date)
-                ));
+                return Err(format!("{date} is not a Friday, Saturday or Sunday."));
             }
             api.request(Method::POST, "/performances", Some(json!({ "date": format!("{date}T00:00:00.000Z") })))?;
-            println!("Représentation du {} {date} ajoutée.", weekday(date));
         }
         Command::Set {
             date,
@@ -159,16 +133,14 @@ pub fn run(api: &Api, command: Command) -> Result<(), String> {
                 changes.insert("active".to_string(), Value::Bool(active));
             }
             api.request(Method::PATCH, &format!("/performances/{}", performance.id), Some(Value::Object(changes)))?;
-            println!("Représentation du {date} mise à jour.");
         }
         Command::Delete { date, yes } => {
             let performance: Performance = find(api, date)?;
 
-            if !confirm(&format!("Supprimer la représentation du {} {date} ?", weekday(date)), yes) {
+            if !confirm(&format!("Delete the performance of {date}?"), yes) {
                 return Ok(());
             }
             api.request(Method::DELETE, &format!("/performances/{}", performance.id), None)?;
-            println!("Représentation du {date} supprimée.");
         }
     }
     Ok(())

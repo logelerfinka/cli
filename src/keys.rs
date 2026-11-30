@@ -10,7 +10,7 @@ use ed25519_dalek::SigningKey;
 /// # Returns
 /// `logelerfinka/key` in the configuration folder of the user, or the error message to show.
 pub fn key_path() -> Result<PathBuf, String> {
-    let folder: PathBuf = dirs::config_dir().ok_or("Dossier de configuration introuvable.")?;
+    let folder: PathBuf = dirs::config_dir().ok_or("No configuration directory.")?;
 
     Ok(folder.join("logelerfinka").join("key"))
 }
@@ -32,15 +32,12 @@ pub fn public_key(key: &SigningKey) -> String {
 /// * `force` - Whether to replace an existing key
 ///
 /// # Returns
-/// The new private key, or the error message to show.
-pub fn create(force: bool) -> Result<SigningKey, String> {
+/// The path of the new private key, or the error message to show.
+pub fn create(force: bool) -> Result<PathBuf, String> {
     let path: PathBuf = key_path()?;
 
     if path.exists() && !force {
-        return Err(format!(
-            "Une clé existe déjà dans {}. Utilise `logelerfinka key` pour afficher sa clé publique, ou `initialize --force` pour la remplacer.",
-            path.display()
-        ));
+        return Err(format!("A key already exists in {}. Use --force to replace it.", path.display()));
     }
 
     let mut seed: [u8; 32] = [0; 32];
@@ -56,7 +53,7 @@ pub fn create(force: bool) -> Result<SigningKey, String> {
 
         fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).map_err(|err| err.to_string())?;
     }
-    Ok(SigningKey::from_bytes(&seed))
+    Ok(path)
 }
 
 /// Loads the private key saved by `initialize`.
@@ -65,11 +62,9 @@ pub fn create(force: bool) -> Result<SigningKey, String> {
 /// The private key, or the error message to show.
 pub fn load() -> Result<SigningKey, String> {
     let path: PathBuf = key_path()?;
-    let content: String = fs::read_to_string(&path).map_err(|_| format!("Aucune clé dans {}. Lance d'abord `logelerfinka initialize`.", path.display()))?;
-    let bytes: Vec<u8> = STANDARD
-        .decode(content.trim())
-        .map_err(|_| format!("La clé de {} est illisible.", path.display()))?;
-    let seed: [u8; 32] = bytes.try_into().map_err(|_| format!("La clé de {} est illisible.", path.display()))?;
+    let content: String = fs::read_to_string(&path).map_err(|_| format!("No key in {}. Run `logelerfinka initialize` first.", path.display()))?;
+    let bytes: Vec<u8> = STANDARD.decode(content.trim()).map_err(|_| format!("Invalid key in {}.", path.display()))?;
+    let seed: [u8; 32] = bytes.try_into().map_err(|_| format!("Invalid key in {}.", path.display()))?;
 
     Ok(SigningKey::from_bytes(&seed))
 }

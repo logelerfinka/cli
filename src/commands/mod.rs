@@ -21,12 +21,12 @@ pub fn confirm(question: &str, yes: bool) -> bool {
     if yes {
         return true;
     }
-    print!("{question} [o/N] ");
+    print!("{question} [y/N] ");
     let _ = io::stdout().flush();
 
     let mut answer: String = String::new();
     let _ = io::stdin().lock().read_line(&mut answer);
-    matches!(answer.trim().to_lowercase().as_str(), "o" | "oui" | "y" | "yes")
+    matches!(answer.trim().to_lowercase().as_str(), "y" | "yes")
 }
 
 /// Checks the health of the server and of its mailer.
@@ -38,11 +38,11 @@ pub fn confirm(question: &str, yes: bool) -> bool {
 /// Nothing, or the error message to show when the server cannot be reached.
 pub fn health(api: &Api) -> Result<(), String> {
     api.request(Method::GET, "/health", None)?;
-    println!("Serveur : OK");
+    println!("server: ok");
 
     match api.request(Method::GET, "/health/mailer", None) {
-        Ok(_) => println!("E-mails : OK"),
-        Err(message) => println!("E-mails : en panne ({message})"),
+        Ok(_) => println!("mailer: ok"),
+        Err(message) => println!("mailer: {message}"),
     }
     Ok(())
 }

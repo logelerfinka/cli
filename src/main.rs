@@ -5,16 +5,15 @@ mod keys;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use ed25519_dalek::SigningKey;
 
 use client::Api;
 use commands::{archives, cast, parameters, performances};
 
-/// Outil d'administration du site Logeler Finka.
+/// Administration tool for the Logeler Finka website.
 #[derive(Parser)]
 #[command(version, about, arg_required_else_help = true)]
 struct Cli {
-    /// Adresse de l'API
+    /// API URL
     #[arg(long, global = true, env = "LOGELERFINKA_API_URL", default_value = "https://api.logelerfinka.fr")]
     api: String,
 
@@ -25,26 +24,26 @@ struct Cli {
 /// The top-level commands.
 #[derive(Subcommand)]
 enum Command {
-    /// Crée ta clé d'administration et affiche la clé publique à mettre dans ADMINISTRATOR_PUBLIC_KEY
+    /// Create the administrator private key
     Initialize {
-        /// Remplace la clé existante
+        /// Replace the existing key
         #[arg(long)]
         force: bool,
     },
-    /// Affiche la clé publique à mettre dans ADMINISTRATOR_PUBLIC_KEY
+    /// Print the public key, the value of ADMINISTRATOR_PUBLIC_KEY
     Key,
-    /// Vérifie que le serveur et l'envoi d'e-mails fonctionnent
+    /// Check the server and the mailer
     Health,
-    /// Gère les archives photo
+    /// Manage the archives
     #[command(subcommand, arg_required_else_help = true)]
     Archives(archives::Command),
-    /// Gère les représentations
+    /// Manage the performances
     #[command(subcommand, arg_required_else_help = true)]
     Performances(performances::Command),
-    /// Gère la distribution
+    /// Manage the cast
     #[command(subcommand, arg_required_else_help = true)]
     Cast(cast::Command),
-    /// Gère les textes du site (nom du spectacle, bannière…)
+    /// Manage the texts of the website
     #[command(subcommand, arg_required_else_help = true)]
     Parameters(parameters::Command),
 }
@@ -70,13 +69,7 @@ fn signed_api(base: &str) -> Result<Api, String> {
 fn run(cli: Cli) -> Result<(), String> {
     match cli.command {
         Command::Initialize { force } => {
-            let key: SigningKey = keys::create(force)?;
-
-            println!("Clé privée enregistrée dans {}. Garde-la pour toi.", keys::key_path()?.display());
-            println!(
-                "Mets cette clé publique dans la variable ADMINISTRATOR_PUBLIC_KEY du backend, puis redéploie-le :\n\n{}",
-                keys::public_key(&key)
-            );
+            println!("Private key saved in {}.", keys::create(force)?.display());
             Ok(())
         }
         Command::Key => {

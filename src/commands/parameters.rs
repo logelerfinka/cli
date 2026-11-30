@@ -13,18 +13,18 @@ use crate::client::Api;
 /// The `parameters` commands.
 #[derive(Subcommand)]
 pub enum Command {
-    /// Liste les textes du site
+    /// List the texts
     List,
-    /// Affiche un texte en entier
+    /// Print a text
     Get {
-        /// Texte à afficher
+        /// Key of the text
         key: Key,
     },
-    /// Change un texte, donné en argument ou modifié dans ton éditeur
+    /// Set a text
     Set {
-        /// Texte à changer
+        /// Key of the text
         key: Key,
-        /// Nouvelle valeur ; sans elle, ouvre l'éditeur ($EDITOR) sur la valeur actuelle
+        /// New value, edited in $EDITOR when omitted
         value: Option<String>,
     },
 }
@@ -32,15 +32,15 @@ pub enum Command {
 /// The texts of the site that can be changed.
 #[derive(Clone, Copy, ValueEnum)]
 pub enum Key {
-    /// Nom du spectacle
+    /// Name of the show
     ShowName,
-    /// Auteur du spectacle
+    /// Author of the show
     ShowAuthor,
-    /// Association caritative
+    /// Charity of the show
     ShowCharity,
-    /// Description du spectacle, en Markdown
+    /// Description of the show, in Markdown
     ShowDescription,
-    /// Contenu de la bannière
+    /// Content of the banner
     BannerContent,
 }
 
@@ -98,17 +98,17 @@ fn edit(key: Key, current: &str) -> Result<String, String> {
 
     fs::write(&path, current).map_err(|err| err.to_string())?;
     let mut parts = editor.split_whitespace();
-    let program: &str = parts.next().ok_or("Aucun éditeur défini dans $EDITOR.")?;
+    let program: &str = parts.next().ok_or("$EDITOR is empty.")?;
     let status = process::Command::new(program)
         .args(parts)
         .arg(&path)
         .status()
-        .map_err(|err| format!("Impossible d'ouvrir l'éditeur « {editor} » : {err}"))?;
+        .map_err(|err| format!("Cannot open {editor}: {err}"))?;
     let value: String = fs::read_to_string(&path).map_err(|err| err.to_string())?;
     let _ = fs::remove_file(&path);
 
     if !status.success() {
-        return Err("L'éditeur s'est fermé sur une erreur, rien n'a changé.".to_string());
+        return Err(format!("{editor} failed."));
     }
     Ok(value.trim_end().to_string())
 }
@@ -131,7 +131,7 @@ pub fn run(api: &Api, command: Command) -> Result<(), String> {
                     .iter()
                     .find(|parameter| parameter.key == key.name())
                     .map(|parameter| parameter.value.as_str())
-                    .unwrap_or("(vide)");
+                    .unwrap_or("");
                 let line: &str = value.lines().next().unwrap_or("");
                 let short: String = if line.chars().count() > 60 || value.lines().count() > 1 {
                     format!("{}…", line.chars().take(60).collect::<String>())
@@ -142,10 +142,11 @@ pub fn run(api: &Api, command: Command) -> Result<(), String> {
                 println!("{:<17} {short}", key.name());
             }
         }
-        Command::Get { key } => match find(api, key)? {
-            Some(parameter) => println!("{}", parameter.value),
-            None => println!("(vide)"),
-        },
+        Command::Get { key } => {
+            if let Some(parameter) = find(api, key)? {
+                println!("{}", parameter.value);
+            }
+        }
         Command::Set { key, value } => {
             let existing: Option<Parameter> = find(api, key)?;
             let value: String = match value {
@@ -154,14 +155,12 @@ pub fn run(api: &Api, command: Command) -> Result<(), String> {
             };
 
             if existing.as_ref().is_some_and(|parameter| parameter.value == value) {
-                println!("{} n'a pas changé.", key.name());
                 return Ok(());
             }
             match existing {
                 Some(parameter) => api.request(Method::PATCH, &format!("/parameters/{}", parameter.id), Some(json!({ "value": value })))?,
                 None => api.request(Method::POST, "/parameters", Some(json!({ "key": key.name(), "value": value })))?,
             };
-            println!("{} mis à jour.", key.name());
         }
     }
     Ok(())

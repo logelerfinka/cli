@@ -16,7 +16,7 @@ cargo install --git https://github.com/logelerfinka/cli
 logelerfinka initialize
 ```
 
-La commande crée ta clé privée dans le dossier de configuration de ton compte (`~/.config/logelerfinka/key` sous Linux, `~/Library/Application Support/logelerfinka/key` sous macOS) et affiche la clé publique. Mets cette clé publique dans la variable `ADMINISTRATOR_PUBLIC_KEY` du backend, puis redéploie-le. `logelerfinka key` la réaffiche à tout moment.
+La commande crée ta clé privée dans le dossier de configuration de ton compte (`~/.config/logelerfinka/key` sous Linux, `~/Library/Application Support/logelerfinka/key` sous macOS). `logelerfinka key` affiche la clé publique à mettre dans la variable `ADMINISTRATOR_PUBLIC_KEY` du backend, puis redéploie-le.
 
 Chaque requête est signée avec ta clé privée : elle ne quitte jamais ton ordinateur. Pour changer de clé, relance `logelerfinka initialize --force` et mets à jour `ADMINISTRATOR_PUBLIC_KEY`.
 
